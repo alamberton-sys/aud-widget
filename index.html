@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aud’s Fitness + Fuel Widget</title>
+<style>
+  :root{
+    --bg:#fff8fb; /* blush */
+    --card:#ffffff;
+    --ink:#2b2b2b;
+    --sub:#6b6b6b;
+    --pink:#ff7aa2;
+    --rose:#ffb3c7;
+    --mint:#c6f7e2;
+    --lav:#e6d7ff;
+    --shadow:0 10px 30px rgba(0,0,0,.08);
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:16px/1.4 Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, Apple Color Emoji, Segoe UI Emoji;color:var(--ink);background:var(--bg)}
+  .app{max-width:1100px;margin:24px auto;padding:16px}
+  h1{font-size:28px;margin:6px 0 4px;letter-spacing:.2px}
+  .subtitle{color:var(--sub);margin-bottom:16px}
+  .grid{display:grid;gap:16px}
+  @media(min-width:900px){.grid{grid-template-columns: 1.1fr 1fr}}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+  .card h2{font-size:18px;margin:0 0 10px}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:var(--rose);color:#641b2b;font-weight:600}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  input, select, button, textarea{border:1px solid #eee;border-radius:12px;padding:10px 12px;background:#fff}
+  input:focus, select:focus, textarea:focus{outline:2px solid var(--rose);border-color:transparent}
+  button{cursor:pointer;border:none;background:var(--pink);color:white;font-weight:700;box-shadow:0 4px 12px rgba(255,122,162,.35)}
+  button.secondary{background:#f3f3f5;color:#222;box-shadow:none}
+  button.ghost{background:transparent;color:var(--pink);border:1px solid var(--pink)}
+  .small{font-size:12px;color:var(--sub)}
+  .kpi{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 4px}
+  .kpi .item{background:#fff;border-radius:14px;border:1px dashed #f0e0e6;padding:10px;text-align:center}
+  .kpi .num{font-weight:800;font-size:18px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px;border-bottom:1px dashed #eee;text-align:left}
+  tr:last-child td{border-bottom:none}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .progress{height:12px;background:#ffe1eb;border-radius:999px;overflow:hidden}
+  .progress > span{display:block;height:100%;background:linear-gradient(90deg,var(--pink),#ff97b5)}
+  .tag{display:inline-block;padding:4px 8px;background:#ffeaf1;border-radius:999px;font-size:12px;margin-right:6px}
+  .footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:12px}
+  .okay{background:#fff3cd}
+  .good{background:#d1f7e2}
+  .warn{background:#ffe2e2}
+  .section-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+</style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="section-title">
+      <div>
+        <h1>Aud’s Fitness + Fuel</h1>
+        <div class="subtitle">hydration • meals & macros • workouts • daily summary — cute, simple, local‑only</div>
+      </div>
+      <div class="pill">💖 1,800 kcal • 130P • 185C • 60F • &lt;35g sugar • 80–100 oz water</div>
+    </div>
+
+    <!-- Top controls -->
+    <div class="card" style="margin-bottom:12px">
+      <div class="row">
+        <label>Date <input type="date" id="datePicker"></label>
+        <label>Theme
+          <select id="theme">
+            <option value="pink" selected>Pink</option>
+            <option value="mint">Mint</option>
+            <option value="lav">Lavender</option>
+          </select>
+        </label>
+        <label>Maintenance kcal <input id="maint" type="number" min="1200" value="2250"></label>
+        <label>Run kcal/mi <input id="kcalPerMi" type="number" min="50" value="100"></label>
+        <div class="actions">
+          <button id="exportBtn" class="ghost">Export Day JSON</button>
+          <label class="ghost" style="padding:0;display:inline-flex;align-items:center"><input type="file" id="importFile" style="display:none"><span class="tag" id="importProxy" style="cursor:pointer">Import Day JSON</span></label>
+          <button id="resetDay" class="secondary">Reset Day</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- LEFT: Hydration + Meals -->
+      <div class="grid" style="grid-template-columns:1fr;gap:16px">
+        <div class="card" id="hydrationCard">
+          <div class="section-title"><h2>🌊 Hydration</h2><span class="small">Goal 80–100 oz</span></div>
+          <div class="row">
+            <button data-oz="8">+8 oz</button>
+            <button data-oz="12">+12 oz</button>
+            <button data-oz="16">+16 oz</button>
+            <input id="customOz" type="number" placeholder="custom oz" style="width:120px">
+            <button id="addCustom">Add</button>
+          </div>
+          <div style="margin:12px 0" class="progress"><span id="h2oBar" style="width:0%"></span></div>
+          <div class="row">
+            <div class="kpi" style="width:100%">
+              <div class="item"><div class="small">Total oz</div><div class="num" id="h2oTotal">0</div></div>
+              <div class="item"><div class="small">Target</div><div class="num">80–100</div></div>
+              <div class="item"><div class="small">Morning</div><div class="num" id="h2oAM">0</div></div>
+              <div class="item"><div class="small">Afternoon</div><div class="num" id="h2oPM">0</div></div>
+              <div class="item"><div class="small">Evening</div><div class="num" id="h2oEV">0</div></div>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:8px">
+            <button id="logAM" class="secondary">Log as AM</button>
+            <button id="logPM" class="secondary">Log as PM</button>
+            <button id="logEV" class="secondary">Log as Eve</button>
+            <button id="undoH2O" class="ghost">Undo</button>
+          </div>
+        </div>
+
+        <div class="card" id="mealsCard">
+          <div class="section-title"><h2>🍱 Meals & Macros</h2><span class="small">Target: 1,800 kcal • 130P • 185C • 60F • &lt;35 Sugar</span></div>
+          <div class="row">
+            <input id="mealName" placeholder="Meal / snack (e.g., protein oats)">
+            <input id="kcal" type="number" placeholder="kcal" style="width:100px">
+            <input id="prot" type="number" placeholder="P" style="width:80px">
+            <input id="carb" type="number" placeholder="C" style="width:80px">
+            <input id="fat" type="number" placeholder="F" style="width:80px">
+            <input id="sugar" type="number" placeholder="Sugar" style="width:100px">
+            <button id="addMeal">Add</button>
+            <button id="quickPreset" class="secondary">Use Daily Preset</button>
+          </div>
+          <table id="mealTable" style="margin-top:10px">
+            <thead><tr><th>Meal</th><th>kcal</th><th>P</th><th>C</th><th>F</th><th>Sugar</th><th></th></tr></thead>
+            <tbody></tbody>
+            <tfoot>
+              <tr>
+                <td><strong>Total</strong></td>
+                <td id="totKcal">0</td>
+                <td id="totP">0</td>
+                <td id="totC">0</td>
+                <td id="totF">0</td>
+                <td id="totS">0</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+          <div class="small" id="macroStatus"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Workouts + Summary -->
+      <div class="grid" style="grid-template-columns:1fr;gap:16px">
+        <div class="card" id="workoutsCard">
+          <div class="section-title"><h2>💪 Workouts</h2><span class="tag">daily 5‑mile run</span></div>
+          <div class="row">
+            <label style="display:flex;flex-direction:column">Day
+              <select id="day">
+                <option>Mon – Run + Arms</option>
+                <option>Tue – Run + Legs</option>
+                <option>Wed – Run + Core</option>
+                <option>Thu – Run + SoulCycle</option>
+                <option>Fri – Run + Full Body</option>
+                <option>Sat – Long Run / X‑train</option>
+                <option>Sun – Active Rest</option>
+              </select>
+            </label>
+            <label>Miles run <input id="miles" type="number" value="5" min="0" step="0.1"></label>
+            <label>Extra burn (kcal) <input id="extraBurn" type="number" value="0" min="0" step="10"></label>
+          </div>
+          <div class="row">
+            <textarea id="strength" rows="3" placeholder="Strength plan (e.g., 3x12 curls, squats, planks)"></textarea>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="chkRun"> Run done</label>
+            <label><input type="checkbox" id="chkStrength"> Strength done</label>
+            <label><input type="checkbox" id="chkCore"> Core done</label>
+          </div>
+          <div class="kpi">
+            <div class="item"><div class="small">Run kcal</div><div class="num" id="runKcal">0</div></div>
+            <div class="item"><div class="small">Extra kcal</div><div class="num" id="xKcal">0</div></div>
+            <div class="item"><div class="small">Total burn</div><div class="num" id="burnTot">0</div></div>
+            <div class="item"><div class="small">Boxes ✓</div><div class="num" id="boxes">0/3</div></div>
+            <div class="item"><div class="small">Focus</div><div class="num" id="focusEcho">Run + Arms</div></div>
+          </div>
+        </div>
+
+        <div class="card" id="summaryCard">
+          <div class="section-title"><h2>📊 Daily Summary</h2><span class="small">auto‑updates as you log</span></div>
+          <div class="kpi">
+            <div class="item"><div class="small">Calories eaten</div><div class="num" id="sumEat">0</div></div>
+            <div class="item"><div class="small">Calories burned</div><div class="num" id="sumBurn">0</div></div>
+            <div class="item"><div class="small">Net calories</div><div class="num" id="sumNet">0</div></div>
+            <div class="item"><div class="small">Against maintenance</div><div class="num" id="sumDef">0</div></div>
+            <div class="item"><div class="small">Hydration</div><div class="num" id="sumH2O">0 oz</div></div>
+          </div>
+          <div class="progress" style="margin:10px 0 6px"><span id="kcalBar" style="width:0%"></span></div>
+          <div class="small" id="coachNote">Tip: pre‑run banana if legs feel heavy 🍌</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="small">Data saves locally per date (no cloud). You can export/import JSON for backups or sharing.</div>
+      <div>
+        <span class="tag">GF‑friendly</span>
+        <span class="tag">teen‑approved</span>
+        <span class="tag">cute mode</span>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const $ = (q, root=document) => root.querySelector(q);
+  const $$ = (q, root=document) => Array.from(root.querySelectorAll(q));
+
+  const state = {
+    date: new Date().toISOString().slice(0,10),
+    hydration: {total:0, AM:0, PM:0, EV:0, log:[]},
+    meals: [],
+    workouts: {dayIdx:0, miles:5, extra:0, runDone:false, strDone:false, coreDone:false, strengthPlan:""},
+    maint: 2250,
+    kcalPerMi: 100,
+    theme: 'pink'
+  };
+
+  // Storage helpers
+  const key = d => `aud-widget-${d}`;
+  const load = (d) => {
+    const raw = localStorage.getItem(key(d));
+    if(!raw) return null;
+    try { return JSON.parse(raw); } catch(e){ return null; }
+  };
+  const save = () => {
+    localStorage.setItem(key(state.date), JSON.stringify(state));
+  };
+
+  // DOM refs
+  const datePicker = $('#datePicker');
+  const themeSel = $('#theme');
+  const maint = $('#maint');
+  const kcalPerMi = $('#kcalPerMi');
+  const h2oBar = $('#h2oBar');
+  const h2oTotal = $('#h2oTotal');
+  const h2oAM = $('#h2oAM');
+  const h2oPM = $('#h2oPM');
+  const h2oEV = $('#h2oEV');
+
+  const mealTableBody = $('#mealTable tbody');
+  const totKcal = $('#totKcal');
+  const totP = $('#totP');
+  const totC = $('#totC');
+  const totF = $('#totF');
+  const totS = $('#totS');
+  const macroStatus = $('#macroStatus');
+
+  const runKcal = $('#runKcal');
+  const xKcal = $('#xKcal');
+  const burnTot = $('#burnTot');
+  const boxes = $('#boxes');
+  const focusEcho = $('#focusEcho');
+
+  const sumEat = $('#sumEat');
+  const sumBurn = $('#sumBurn');
+  const sumNet = $('#sumNet');
+  const sumDef = $('#sumDef');
+  const sumH2O = $('#sumH2O');
+  const kcalBar = $('#kcalBar');
+  const coachNote = $('#coachNote');
+
+  const presetMeals = [
+    {n:'Breakfast – protein oats',k:400,p:30,c:46,f:10,s:12},
+    {n:'Lunch – chicken quinoa bowl',k:450,p:40,c:36,f:15,s:6},
+    {n:'Snack – rice cakes + almond butter',k:200,p:8,c:18,f:10,s:5},
+    {n:'Dinner – salmon + rice + veg',k:550,p:45,c:42,f:18,s:8},
+    {n:'Night – Greek yogurt + berries',k:150,p:12,c:18,f:3,s:7},
+  ];
+
+  // Init
+  function init(){
+    datePicker.value = state.date;
+    const fromStore = load(state.date);
+    if(fromStore){ Object.assign(state, fromStore); }
+    datePicker.value = state.date;
+    themeSel.value = state.theme || 'pink';
+    maint.value = state.maint;
+    kcalPerMi.value = state.kcalPerMi;
+    renderAll();
+  }
+
+  // Renderers
+  function renderHydration(){
+    h2oTotal.textContent = state.hydration.total;
+    h2oAM.textContent = state.hydration.AM;
+    h2oPM.textContent = state.hydration.PM;
+    h2oEV.textContent = state.hydration.EV;
+    const pct = Math.min(100, Math.round((state.hydration.total/100)*100));
+    h2oBar.style.width = pct+"%";
+  }
+
+  function renderMeals(){
+    mealTableBody.innerHTML = '';
+    state.meals.forEach((m,i)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${m.n}</td><td>${m.k}</td><td>${m.p}</td><td>${m.c}</td><td>${m.f}</td><td>${m.s}</td><td><button data-del="${i}" class="secondary">Delete</button></td>`;
+      mealTableBody.appendChild(tr);
+    });
+    const t = state.meals.reduce((a,b)=>({
+      k:a.k+b.k, p:a.p+b.p, c:a.c+b.c, f:a.f+b.f, s:a.s+b.s
+    }),{k:0,p:0,c:0,f:0,s:0});
+    totKcal.textContent = t.k;
+    totP.textContent = t.p;
+    totC.textContent = t.c;
+    totF.textContent = t.f;
+    totS.textContent = t.s;
+
+    // Macro status vs targets
+    const notes = [];
+    const tgt = {k:1800,p:130,c:185,f:60,s:35};
+    if(t.k < tgt.k-75) notes.push('Calories a bit low — add fruit or rice.');
+    if(t.k > tgt.k+150) notes.push('Calories high — trim sauces/snacks.');
+    if(t.p < tgt.p) notes.push('Boost protein to hit 130g.');
+    if(t.c < tgt.c-25) notes.push('Carbs low for running — add oats or banana.');
+    if(t.f > tgt.f+10) notes.push('Fats a touch high — lighten oils/cheese.');
+    if(t.s > tgt.s) notes.push('Added sugar over 35g — swap for berries.');
+    macroStatus.textContent = notes.join(' ');
+  }
+
+  function renderWorkouts(){
+    const miles = +$('#miles').value || 0;
+    const perMi = +$('#kcalPerMi').value || 100;
+    const run = Math.round(miles*perMi);
+    const extra = +$('#extraBurn').value || 0;
+    const total = run + extra;
+    runKcal.textContent = run;
+    xKcal.textContent = extra;
+    burnTot.textContent = total;
+    const b = [$('#chkRun').checked, $('#chkStrength').checked, $('#chkCore').checked].filter(Boolean).length;
+    boxes.textContent = `${b}/3`;
+    focusEcho.textContent = $('#day').value.split('–')[1]?.trim() || 'Run';
+  }
+
+  function renderSummary(){
+    const K = +totKcal.textContent || 0;
+    const B = +burnTot.textContent || 0;
+    const net = Math.max(0, K - B);
+    sumEat.textContent = K;
+    sumBurn.textContent = B;
+    sumNet.textContent = net;
+    const againstMaint = (state.maint - net);
+    sumDef.textContent = (againstMaint>0?'-':'+') + Math.abs(againstMaint).toFixed(0) + ' kcal';
+    sumH2O.textContent = state.hydration.total + ' oz';
+    const pct = Math.min(100, Math.round((K/1800)*100));
+    $('#kcalBar').style.width = pct + '%';
+    // light coaching
+    if(B >= 600) coachNote.textContent = 'Big burn today — add 100–200 kcal protein snack for recovery.';
+    else if(state.hydration.total < 60) coachNote.textContent = 'Hydration low — aim for at least 2 more glasses 💧';
+    else coachNote.textContent = 'Tip: pre‑run banana if legs feel heavy 🍌';
+  }
+
+  function renderTheme(){
+    document.documentElement.style.setProperty('--bg', state.theme==='mint'?'#f3fffb': state.theme==='lav'?'#fbf8ff':'#fff8fb');
+  }
+
+  function renderAll(){
+    renderHydration();
+    renderMeals();
+    renderWorkouts();
+    renderSummary();
+    renderTheme();
+  }
+
+  // Events — hydration
+  $('#hydrationCard').addEventListener('click', (e)=>{
+    if(e.target.matches('button[data-oz]')){
+      const oz = +e.target.getAttribute('data-oz');
+      state.hydration.total += oz;
+      state.hydration.log.push({oz, t:Date.now()});
+      save(); renderHydration(); renderSummary();
+    }
+  });
+  $('#addCustom').onclick = ()=>{
+    const oz = +$('#customOz').value; if(!oz) return;
+    state.hydration.total += oz; state.hydration.log.push({oz,t:Date.now()});
+    $('#customOz').value=''; save(); renderHydration(); renderSummary();
+  };
+  $('#logAM').onclick = ()=>{ state.hydration.AM += 8; save(); renderHydration(); };
+  $('#logPM').onclick = ()=>{ state.hydration.PM += 8; save(); renderHydration(); };
+  $('#logEV').onclick = ()=>{ state.hydration.EV += 8; save(); renderHydration(); };
+  $('#undoH2O').onclick = ()=>{
+    const last = state.hydration.log.pop();
+    if(last){ state.hydration.total = Math.max(0, state.hydration.total - last.oz); save(); renderHydration(); renderSummary(); }
+  };
+
+  // Events — meals
+  $('#mealsCard').addEventListener('click', (e)=>{
+    if(e.target.id==='addMeal'){
+      const m = {
+        n: $('#mealName').value || 'Meal',
+        k: +$('#kcal').value||0,
+        p: +$('#prot').value||0,
+        c: +$('#carb').value||0,
+        f: +$('#fat').value||0,
+        s: +$('#sugar').value||0,
+      };
+      state.meals.push(m);
+      ['mealName','kcal','prot','carb','fat','sugar'].forEach(id=>$('#'+id).value='');
+      save(); renderMeals(); renderSummary();
+    }
+    if(e.target.dataset.del){
+      const i = +e.target.dataset.del; state.meals.splice(i,1); save(); renderMeals(); renderSummary();
+    }
+    if(e.target.id==='quickPreset'){
+      state.meals = presetMeals.map(x=>({...x})); save(); renderMeals(); renderSummary();
+    }
+  });
+
+  // Events — workouts & controls
+  ['miles','extraBurn','day','chkRun','chkStrength','chkCore','strength','kcalPerMi'].forEach(id=>{
+    $('#'+id).addEventListener('input', ()=>{ 
+      state.workouts.miles = +$('#miles').value||0;
+      state.kcalPerMi = +$('#kcalPerMi').value||100;
+      state.workouts.extra = +$('#extraBurn').value||0;
+      state.workouts.dayIdx = $('#day').selectedIndex;
+      state.workouts.runDone = $('#chkRun').checked;
+      state.workouts.strDone = $('#chkStrength').checked;
+      state.workouts.coreDone = $('#chkCore').checked;
+      state.workouts.strengthPlan = $('#strength').value;
+      save(); renderWorkouts(); renderSummary();
+    });
+  });
+
+  // Date / theme / maint
+  datePicker.addEventListener('change', ()=>{
+    state.date = datePicker.value;
+    const loadDay = load(state.date);
+    if(loadDay){ Object.assign(state, loadDay); } else {
+      // start fresh for the new date but keep maint & kcalPerMi & theme
+      const keep = {maint: state.maint, kcalPerMi: state.kcalPerMi, theme: state.theme};
+      Object.assign(state,{ date: state.date, hydration:{total:0,AM:0,PM:0,EV:0,log:[]}, meals:[], workouts:{dayIdx:0,miles:5,extra:0,runDone:false,strDone:false,coreDone:false,strengthPlan:""} }, keep);
+    }
+    themeSel.value = state.theme; maint.value = state.maint; kcalPerMi.value = state.kcalPerMi;
+    $('#day').selectedIndex = state.workouts.dayIdx;
+    $('#miles').value = state.workouts.miles; $('#extraBurn').value = state.workouts.extra;
+    $('#chkRun').checked = state.workouts.runDone; $('#chkStrength').checked = state.workouts.strDone; $('#chkCore').checked = state.workouts.coreDone;
+    $('#strength').value = state.workouts.strengthPlan;
+    save(); renderAll();
+  });
+
+  themeSel.addEventListener('change', ()=>{
+    state.theme = themeSel.value; save(); renderTheme();
+  });
+  maint.addEventListener('input',()=>{ state.maint = +maint.value||2250; save(); renderSummary(); });
+
+  // Export / Import / Reset
+  $('#exportBtn').onclick = ()=>{
+    const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `aud_widget_${state.date}.json`;
+    a.click();
+  };
+  $('#importProxy').onclick = ()=> $('#importFile').click();
+  $('#importFile').addEventListener('change', async (e)=>{
+    const f = e.target.files[0]; if(!f) return;
+    const text = await f.text();
+    try{
+      const data = JSON.parse(text);
+      if(!data.date) throw new Error('Invalid file');
+      Object.assign(state, data);
+      datePicker.value = state.date;
+      localStorage.setItem(key(state.date), JSON.stringify(state));
+      renderAll();
+    }catch(err){ alert('Import failed: '+err.message); }
+  });
+  $('#resetDay').onclick = ()=>{
+    if(!confirm('Reset this day?')) return;
+    const keep = {maint: state.maint, kcalPerMi: state.kcalPerMi, theme: state.theme, date: state.date};
+    Object.assign(state,{ hydration:{total:0,AM:0,PM:0,EV:0,log:[]}, meals:[], workouts:{dayIdx:0,miles:5,extra:0,runDone:false,strDone:false,coreDone:false,strengthPlan:""} }, keep);
+    save(); renderAll();
+  };
+
+  // First paint
+  init();
+})();
+</script>
+</body>
+</html>
